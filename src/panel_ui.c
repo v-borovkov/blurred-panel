@@ -26,7 +26,7 @@ char *run_cmd_sync(const char *cmd)
     return NULL;
 }
 
-static void hide_all_status_popups(PanelState *state, GtkWidget *except_win)
+static void hide_all_status_popups(PanelState *state, const GtkWidget *except_win)
 {
     if (!state)
         return;
