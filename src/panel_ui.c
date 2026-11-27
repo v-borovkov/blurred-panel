@@ -1,0 +1,212 @@
+#include "panel.h"
+
+static void load_panel_css(void)
+{
+    GtkCssProvider *provider = gtk_css_provider_new();
+    if (g_file_test("src/panel.css", G_FILE_TEST_EXISTS))
+        gtk_css_provider_load_from_path(provider, "src/panel.css");
+    else if (g_file_test("/usr/share/blurred-panel/panel.css", G_FILE_TEST_EXISTS))
+        gtk_css_provider_load_from_path(provider, "/usr/share/blurred-panel/panel.css");
+
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(),
+        GTK_STYLE_PROVIDER(provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
+}
+
+char *run_cmd_sync(const char *cmd)
+{
+    char *stdout_buf = NULL;
+    gint exit_status = 0;
+    if (g_spawn_command_line_sync(cmd, &stdout_buf, NULL, &exit_status, NULL))
+        return stdout_buf;
+
+    g_free(stdout_buf);
+    return NULL;
+}
+
+static void hide_all_status_popups(PanelState *state, GtkWidget *except_win)
+{
+    if (!state)
+        return;
+
+    if (state->clip_window && state->clip_window != except_win)
+        gtk_widget_set_visible(state->clip_window, FALSE);
+    if (state->kbd_window && state->kbd_window != except_win)
+        gtk_widget_set_visible(state->kbd_window, FALSE);
+    if (state->audio_window && state->audio_window != except_win)
+        gtk_widget_set_visible(state->audio_window, FALSE);
+    if (state->net_window && state->net_window != except_win)
+        gtk_widget_set_visible(state->net_window, FALSE);
+    if (state->sni_menu_window && state->sni_menu_window != except_win)
+        gtk_widget_set_visible(state->sni_menu_window, FALSE);
+    if (state->calendar_window && state->calendar_window != except_win)
+        gtk_widget_set_visible(state->calendar_window, FALSE);
+}
+
+static gboolean on_popup_key_pressed(GtkEventControllerKey *ctrl,
+                                     guint keyval,
+                                     guint keycode,
+                                     GdkModifierType mods,
+                                     gpointer user_data)
+{
+    (void)ctrl;
+    (void)keycode;
+    (void)mods;
+    if (keyval == GDK_KEY_Escape)
+    {
+        gtk_widget_set_visible(GTK_WIDGET(user_data), FALSE);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void on_popup_active_changed(GObject *obj, GParamSpec *pspec, gpointer user_data)
+{
+    (void)pspec;
+    (void)user_data;
+    if (!gtk_window_is_active(GTK_WINDOW(obj)))
+        gtk_widget_set_visible(GTK_WIDGET(obj), FALSE);
+}
+
+GtkWidget *create_status_overlay_window(PanelState *state,
+                                        const char *title,
+                                        int width,
+                                        int height,
+                                        GtkWidget **out_content_vbox)
+{
+    GtkWidget *win = gtk_application_window_new(state->app);
+    gtk_window_set_title(GTK_WINDOW(win), title);
+    gtk_window_set_decorated(GTK_WINDOW(win), FALSE);
+    gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
+    gtk_widget_add_css_class(win, "blurred-panel-window");
+
+    gtk_layer_init_for_window(GTK_WINDOW(win));
+    gtk_layer_set_layer(GTK_WINDOW(win), GTK_LAYER_SHELL_LAYER_OVERLAY);
+    gtk_layer_set_namespace(GTK_WINDOW(win), "blurred-panel");
+    gtk_layer_set_keyboard_mode(GTK_WINDOW(win), GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
+    gtk_layer_set_exclusive_zone(GTK_WINDOW(win), -1);
+
+    gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+    gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+    gtk_layer_set_margin(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_TOP,
+                         PANEL_MARGIN_TOP + PANEL_CAPSULE_HEIGHT + 10);
+    gtk_layer_set_margin(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_RIGHT, PANEL_MARGIN_SIDE);
+
+    gtk_window_set_default_size(GTK_WINDOW(win), width, height);
+    gtk_widget_set_size_request(win, width, height);
+
+    GtkEventController *key_ctrl = gtk_event_controller_key_new();
+    g_signal_connect(key_ctrl, "key-pressed", G_CALLBACK(on_popup_key_pressed), win);
+    gtk_widget_add_controller(win, key_ctrl);
+
+    g_signal_connect(win, "notify::is-active", G_CALLBACK(on_popup_active_changed), NULL);
+
+    GtkWidget *overlay = gtk_overlay_new();
+    gtk_widget_set_size_request(overlay, width, height);
+
+    GtkWidget *bg = gtk_drawing_area_new();
+    gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(bg), width);
+    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(bg), height);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(bg), on_draw_panel_calendar, NULL, NULL);
+    blurred_theme_register_canvas(bg);
+    gtk_overlay_set_child(GTK_OVERLAY(overlay), bg);
+
+    GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_add_css_class(vbox, "panel-status-popup-box");
+
+    gtk_overlay_add_overlay(GTK_OVERLAY(overlay), vbox);
+    gtk_overlay_set_measure_overlay(GTK_OVERLAY(overlay), vbox, TRUE);
+    gtk_window_set_child(GTK_WINDOW(win), overlay);
+
+    if (out_content_vbox)
+        *out_content_vbox = vbox;
+    return win;
+}
+
+void toggle_status_popup(PanelState *state, GtkWidget *popup_win)
+{
+    if (!state || !popup_win)
+        return;
+
+    gboolean was_visible = gtk_widget_get_visible(popup_win);
+    hide_all_status_popups(state, popup_win);
+
+    if (was_visible)
+    {
+        gtk_widget_set_visible(popup_win, FALSE);
+    }
+    else
+    {
+        gtk_widget_set_visible(popup_win, TRUE);
+        gtk_window_present(GTK_WINDOW(popup_win));
+    }
+}
+
+static GtkWidget *create_capsule_layer_window(GtkApplication *app,
+                                              const char *title,
+                                              gboolean anchor_left,
+                                              gboolean anchor_right,
+                                              gboolean own_exclusive_zone,
+                                              GtkWidget *child)
+{
+    GtkWidget *win = gtk_application_window_new(app);
+    gtk_window_set_title(GTK_WINDOW(win), title);
+    gtk_window_set_decorated(GTK_WINDOW(win), FALSE);
+    gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
+    gtk_widget_add_css_class(win, "blurred-panel-window");
+
+    gtk_layer_init_for_window(GTK_WINDOW(win));
+    gtk_layer_set_layer(GTK_WINDOW(win), GTK_LAYER_SHELL_LAYER_TOP);
+    gtk_layer_set_namespace(GTK_WINDOW(win), "blurred-panel");
+
+    gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+    gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_LEFT, anchor_left);
+    gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_RIGHT, anchor_right);
+
+    gtk_layer_set_margin(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_TOP, PANEL_MARGIN_TOP);
+    if (anchor_left)
+        gtk_layer_set_margin(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_LEFT, PANEL_MARGIN_SIDE);
+    if (anchor_right)
+        gtk_layer_set_margin(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_RIGHT, PANEL_MARGIN_SIDE);
+
+    if (own_exclusive_zone)
+        gtk_layer_auto_exclusive_zone_enable(GTK_WINDOW(win));
+    else
+        gtk_layer_set_exclusive_zone(GTK_WINDOW(win), -1);
+
+    /* Let GTK natural width drive the surface size cleanly on every add/remove */
+    gtk_window_set_default_size(GTK_WINDOW(win), 1, PANEL_CAPSULE_HEIGHT);
+    gtk_widget_set_size_request(win, -1, PANEL_CAPSULE_HEIGHT);
+    gtk_window_set_child(GTK_WINDOW(win), child);
+    return win;
+}
+
+void activate_panel(GtkApplication *app, gpointer user_data)
+{
+    (void)user_data;
+
+    PanelState *state = g_new0(PanelState, 1);
+    state->app = app;
+    g_object_set_data(G_OBJECT(app), "panel-state", state);
+
+    load_panel_css();
+
+    GtkWidget *ws_capsule = build_workspaces_capsule(state);
+    GtkWidget *clock_capsule = build_clock_capsule(state);
+    GtkWidget *status_capsule = build_status_capsule(state);
+
+    state->ws_window = create_capsule_layer_window(
+        app, "Blurred Panel - Workspaces", TRUE, FALSE, FALSE, ws_capsule);
+
+    state->clock_window = create_capsule_layer_window(
+        app, "Blurred Panel - Clock", FALSE, FALSE, TRUE, clock_capsule);
+
+    state->status_window = create_capsule_layer_window(
+        app, "Blurred Panel - Status", FALSE, TRUE, FALSE, status_capsule);
+
+    gtk_window_present(GTK_WINDOW(state->ws_window));
+    gtk_window_present(GTK_WINDOW(state->clock_window));
+    gtk_window_present(GTK_WINDOW(state->status_window));
+}

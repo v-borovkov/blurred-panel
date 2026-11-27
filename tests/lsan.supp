@@ -1,0 +1,9 @@
+leak:libfontconfig.so
+leak:libpangoft2
+leak:libpangocairo
+leak:libharfbuzz
+leak:libpixman
+leak:libglib-2.0.so
+leak:libgobject-2.0.so
+leak:libgio-2.0.so
+leak:libgtk-4.so

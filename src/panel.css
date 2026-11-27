@@ -1,0 +1,363 @@
+window.blurred-panel-window {
+    background: transparent;
+    background-color: transparent;
+}
+
+.panel-capsule {
+    min-height: 40px;
+}
+
+.panel-capsule-content {
+    padding: 4px 14px;
+}
+
+/* Left Capsule: Workspace Switcher */
+button.panel-ws-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    border-radius: 11px;
+    min-width: 28px;
+    min-height: 26px;
+    padding: 0 8px;
+    color: rgba(243, 245, 248, 0.76);
+    font-weight: 600;
+    font-size: 12px;
+    transition: all 150ms ease;
+}
+
+button.panel-ws-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #f3f5f8;
+}
+
+button.panel-ws-btn.active {
+    background-image: linear-gradient(180deg, rgba(255, 184, 87, 0.34), rgba(255, 107, 0, 0.24));
+    border-color: rgba(255, 138, 43, 0.90);
+    color: #ffffff;
+    box-shadow: 0 0 8px rgba(255, 107, 0, 0.45);
+}
+
+/* Center Capsule: Date & Clock */
+button.panel-clock-btn {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 12px;
+    padding: 4px 20px;
+    transition: background-color 150ms ease;
+}
+
+button.panel-clock-btn:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.panel-clock-label {
+    color: #f3f5f8;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.2px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+/* Right Capsule: Status Controls */
+button.panel-status-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    border-radius: 11px;
+    min-height: 28px;
+    padding: 2px 9px;
+    color: #f3f5f8;
+    transition: all 150ms ease;
+}
+
+button.panel-status-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 168, 82, 0.60);
+}
+
+.panel-kbd-label {
+    font-weight: 700;
+    font-size: 11px;
+    color: #ffb857;
+}
+
+/* 2x Larger Blurred Calendar Overlay Card */
+.panel-calendar-box {
+    padding: 28px 34px;
+}
+
+.panel-calendar-title {
+    color: #f3f5f8;
+    font-weight: 700;
+    font-size: 20px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+button.panel-today-btn {
+    background-image: linear-gradient(180deg, #434b5e 0%, #2f3544 100%);
+    border: 1px solid rgba(255, 138, 43, 0.78);
+    border-radius: 12px;
+    padding: 6px 16px;
+    color: #f3f5f8;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+button.panel-today-btn:hover {
+    background-image: linear-gradient(180deg, #505970 0%, #384052 100%);
+    box-shadow: 0 0 10px rgba(255, 107, 0, 0.45);
+}
+
+calendar.panel-calendar-widget {
+    background: transparent;
+    border: none;
+    color: #f3f5f8;
+    font-size: 15px;
+}
+
+calendar.panel-calendar-widget > header {
+    background: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+    color: #f3f5f8;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+calendar.panel-calendar-widget > header button {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: #ffb857;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+calendar.panel-calendar-widget > grid > label.day-name {
+    color: rgba(243, 245, 248, 0.62);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 6px;
+}
+
+calendar.panel-calendar-widget > grid > label.day-number {
+    border-radius: 12px;
+    padding: 8px;
+    font-size: 15px;
+}
+
+calendar.panel-calendar-widget > grid > label.day-number:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+calendar.panel-calendar-widget > grid > label.day-number:selected {
+    background-image: linear-gradient(180deg, #ff8a2b 0%, #d14000 100%);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 0 10px rgba(255, 107, 0, 0.45);
+}
+
+calendar.panel-calendar-widget > grid > label.today {
+    border: 1px solid #ffb857;
+}
+
+/* Status Overlay Popups (Clipboard, Keyboard, Audio, Network) */
+.panel-status-popup-box {
+    padding: 22px 24px;
+}
+
+.panel-popup-title {
+    color: #f3f5f8;
+    font-weight: 700;
+    font-size: 16px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.panel-popup-subtitle {
+    color: #ffb857;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.panel-popup-muted {
+    color: rgba(243, 245, 248, 0.58);
+    font-size: 13px;
+}
+
+.panel-popup-pct {
+    color: #f3f5f8;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+button.panel-popup-row-btn {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    padding: 8px 12px;
+    color: #f3f5f8;
+    font-size: 13px;
+    box-shadow: none;
+    transition: all 140ms ease;
+}
+
+button.panel-popup-row-btn:hover {
+    border-color: rgba(255, 168, 82, 0.80);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.12) 100%);
+}
+
+button.panel-popup-row-btn.active {
+    border-color: rgba(255, 138, 43, 0.92);
+    background-image: linear-gradient(180deg, rgba(255, 184, 87, 0.28), rgba(255, 107, 0, 0.20));
+}
+
+button.panel-mute-btn {
+    background-image: linear-gradient(180deg, #434b5e 0%, #2f3544 100%);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    border-radius: 12px;
+    min-width: 36px;
+    min-height: 36px;
+    color: #f3f5f8;
+    box-shadow: none;
+}
+
+button.panel-mute-btn:hover {
+    border-color: rgba(255, 168, 82, 0.78);
+}
+
+button.panel-mute-btn.muted {
+    border-color: #ff5f56;
+    color: #ff5f56;
+}
+
+scale.panel-audio-scale trough {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-radius: 99px;
+    min-height: 6px;
+}
+
+scale.panel-audio-scale highlight {
+    background-image: linear-gradient(90deg, #ffb857 0%, #ff6b00 100%);
+    border-radius: 99px;
+}
+
+scale.panel-audio-scale slider {
+    background-color: #ffffff;
+    border: 2px solid #ff6b00;
+    border-radius: 99px;
+    min-width: 16px;
+    min-height: 16px;
+    margin: -5px 0;
+}
+/* === Dynamic Suite Theme Overrides (Live-Synced via blurred_theme.c) === */
+@define-color accent_start #FFB857;
+@define-color accent_mid #FF6B00;
+@define-color accent_end #D14000;
+@define-color accent_glow rgba(255, 107, 0, 0.50);
+@define-color accent_tint_soft rgba(255, 107, 0, 0.22);
+@define-color accent_tint_strong rgba(255, 107, 0, 0.34);
+
+button.panel-ws-btn.active {
+    background-image: linear-gradient(180deg, @accent_tint_strong, @accent_tint_soft);
+    border-color: @accent_mid;
+    box-shadow: 0 0 8px @accent_glow;
+}
+
+button.panel-status-btn:hover,
+button.panel-popup-row-btn:hover,
+button.panel-mute-btn:hover {
+    border-color: @accent_mid;
+}
+
+button.panel-popup-row-btn.active {
+    border-color: @accent_mid;
+    background-image: linear-gradient(180deg, @accent_tint_strong, @accent_tint_soft);
+}
+
+.panel-kbd-label,
+.panel-popup-subtitle,
+calendar.panel-calendar-widget > header button {
+    color: @accent_start;
+}
+
+button.panel-today-btn {
+    border-color: @accent_mid;
+}
+
+button.panel-today-btn:hover {
+    box-shadow: 0 0 10px @accent_glow;
+}
+
+calendar.panel-calendar-widget > grid > label.day-number:selected {
+    background-image: linear-gradient(180deg, @accent_start 0%, @accent_end 100%);
+    box-shadow: 0 0 10px @accent_glow;
+}
+
+calendar.panel-calendar-widget > grid > label.today {
+    border-color: @accent_start;
+}
+
+scale.panel-audio-scale highlight {
+    background-image: linear-gradient(90deg, @accent_start 0%, @accent_mid 100%);
+}
+
+scale.panel-audio-scale slider {
+    border-color: @accent_mid;
+}
+
+/* === Frosted Alabaster Light Appearance === */
+window.theme-light button.panel-ws-btn {
+    color: rgba(24, 28, 36, 0.78);
+}
+
+window.theme-light button.panel-ws-btn:hover {
+    background-color: rgba(24, 28, 36, 0.08);
+    color: #181C24;
+}
+
+window.theme-light button.panel-ws-btn.active {
+    color: #181C24;
+    font-weight: 700;
+}
+
+window.theme-light .panel-clock-label,
+window.theme-light button.panel-status-btn,
+window.theme-light .panel-calendar-title,
+window.theme-light .panel-popup-title,
+window.theme-light .panel-popup-pct,
+window.theme-light calendar.panel-calendar-widget,
+window.theme-light calendar.panel-calendar-widget > header {
+    color: #181C24;
+    text-shadow: none;
+}
+
+window.theme-light .panel-kbd-label,
+window.theme-light .panel-popup-subtitle,
+window.theme-light calendar.panel-calendar-widget > header button {
+    color: @accent_end;
+}
+
+window.theme-light .panel-popup-muted,
+window.theme-light calendar.panel-calendar-widget > grid > label.day-name {
+    color: rgba(24, 28, 36, 0.62);
+}
+
+window.theme-light button.panel-today-btn,
+window.theme-light button.panel-mute-btn {
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #E4EAF4 100%);
+    color: #181C24;
+}
+
+window.theme-light button.panel-popup-row-btn {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(238, 243, 250, 0.75) 100%);
+    border-color: rgba(24, 28, 36, 0.14);
+    color: #181C24;
+}
+
+window.theme-light scale.panel-audio-scale trough {
+    background-color: rgba(24, 28, 36, 0.16);
+}
