@@ -13,6 +13,7 @@ SRCS = src/main.c \
        src/blurred_theme.c \
        src/panel_workspaces.c \
        src/panel_clock.c \
+       src/panel_config.c \
        src/panel_tray.c \
        src/panel_clipboard.c \
        src/panel_keyboard.c \

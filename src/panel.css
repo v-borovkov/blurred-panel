@@ -40,6 +40,9 @@ button.panel-ws-btn.active {
 
 /* Center Capsule: Date & Clock */
 button.panel-clock-btn {
+    min-width: 88px;
+    padding-left: 18px;
+    padding-right: 18px;
     background: transparent;
     border: none;
     box-shadow: none;

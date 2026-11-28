@@ -42,8 +42,22 @@ typedef struct {
     GtkWidget *clock_button;
     GtkWidget *clock_label;
     GtkWidget *calendar_window;
+    GtkWidget *calendar_vbox;
     GtkWidget *calendar_widget;
     guint clock_timer_id;
+
+    /* Panel Settings (panel_config.c) */
+    gboolean week_start_monday;
+    gboolean use_24h;
+    gboolean show_seconds;
+    gboolean time_only;
+    int date_format_idx;
+    int font_size;
+    gboolean show_clipboard;
+    gboolean show_keyboard;
+    gboolean show_notifications;
+    GtkCssProvider *font_css_provider;
+    GFileMonitor *panel_ini_monitor;
 
     /* Right Capsule: Status & SNI System Tray */
     GtkWidget *tray_box;
@@ -132,6 +146,14 @@ void cleanup_wayfire_workspaces(PanelState *state);
 
 /* panel_clock.c */
 GtkWidget *build_clock_capsule(PanelState *state);
+void refresh_panel_clock(PanelState *state);
+void rebuild_panel_calendar_widget(PanelState *state);
+
+/* panel_config.c */
+void load_panel_config(PanelState *state);
+void apply_panel_font_css(PanelState *state);
+void apply_panel_config_live(PanelState *state);
+void init_panel_config_monitor(PanelState *state);
 
 /* panel_tray.c */
 void init_sni_tray(PanelState *state);
@@ -175,6 +197,7 @@ void cleanup_panel_status(PanelState *state);
 
 /* panel_ui.c */
 void activate_panel(GtkApplication *app, gpointer user_data);
+void recreate_panel_capsule_windows(PanelState *state);
 GtkWidget *create_status_overlay_window(PanelState *state,
                                         const char *title,
                                         int width,

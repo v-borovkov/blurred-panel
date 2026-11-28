@@ -258,6 +258,39 @@ static void test_bluetooth_and_battery_controls(void)
     g_object_unref(state.app);
 }
 
+static void test_panel_config_and_calendar_week_start(void)
+{
+    PanelState state;
+    memset(&state, 0, sizeof(state));
+    state.app = gtk_application_new("com.github.blurredpanel.test.cfg", G_APPLICATION_DEFAULT_FLAGS);
+    g_application_register(G_APPLICATION(state.app), NULL, NULL);
+
+    load_panel_config(&state);
+    state.font_size = 15;
+    state.time_only = TRUE;
+    state.use_24h = FALSE;
+    apply_panel_font_css(&state);
+
+    GtkWidget *clk = build_clock_capsule(&state);
+    g_assert_nonnull(clk);
+    g_object_ref_sink(clk);
+
+    state.week_start_monday = FALSE;
+    rebuild_panel_calendar_widget(&state);
+    g_assert_nonnull(state.calendar_widget);
+
+    if (state.clock_timer_id > 0)
+    {
+        g_source_remove(state.clock_timer_id);
+        state.clock_timer_id = 0;
+    }
+    if (state.font_css_provider)
+        g_object_unref(state.font_css_provider);
+    gtk_window_destroy(GTK_WINDOW(state.calendar_window));
+    g_object_unref(clk);
+    g_object_unref(state.app);
+}
+
 int main(int argc, char **argv)
 {
     g_setenv("GSK_RENDERER", "cairo", FALSE);
@@ -278,6 +311,7 @@ int main(int argc, char **argv)
     g_test_add_func("/panel/workspaces_four_and_add_button", test_workspaces_four_and_add_button);
     g_test_add_func("/panel/mako_notifications_control", test_mako_notifications_control);
     g_test_add_func("/panel/bluetooth_and_battery_controls", test_bluetooth_and_battery_controls);
+    g_test_add_func("/panel/config_and_calendar_week_start", test_panel_config_and_calendar_week_start);
 
     return g_test_run();
 }

@@ -85,7 +85,7 @@ GtkWidget *create_status_overlay_window(PanelState *state,
     GtkWidget *win = gtk_application_window_new(state->app);
     gtk_window_set_title(GTK_WINDOW(win), title);
     gtk_window_set_decorated(GTK_WINDOW(win), FALSE);
-    gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
+    gtk_window_set_resizable(GTK_WINDOW(win), TRUE);
     gtk_widget_add_css_class(win, "blurred-panel-window");
 
     gtk_layer_init_for_window(GTK_WINDOW(win));
@@ -160,7 +160,7 @@ static GtkWidget *create_capsule_layer_window(GtkApplication *app,
     GtkWidget *win = gtk_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(win), title);
     gtk_window_set_decorated(GTK_WINDOW(win), FALSE);
-    gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
+    gtk_window_set_resizable(GTK_WINDOW(win), TRUE);
     gtk_widget_add_css_class(win, "blurred-panel-window");
 
     gtk_layer_init_for_window(GTK_WINDOW(win));
@@ -189,12 +189,80 @@ static GtkWidget *create_capsule_layer_window(GtkApplication *app,
     return win;
 }
 
+void recreate_panel_capsule_windows(PanelState *state)
+{
+    if (!state || !state->app)
+        return;
+
+    /* Rebuild Clock Capsule + Layer-Shell Window */
+    if (state->clock_timer_id > 0)
+    {
+        g_source_remove(state->clock_timer_id);
+        state->clock_timer_id = 0;
+    }
+    GtkWidget *old_cal = state->calendar_window;
+    GtkWidget *old_clk = state->clock_window;
+    GtkWidget *clock_capsule = build_clock_capsule(state);
+    state->clock_window = create_capsule_layer_window(
+        state->app, "Blurred Panel - Clock", FALSE, FALSE, TRUE, clock_capsule);
+    gtk_window_present(GTK_WINDOW(state->clock_window));
+    if (old_cal && GTK_IS_WINDOW(old_cal))
+        gtk_window_destroy(GTK_WINDOW(old_cal));
+    if (old_clk && GTK_IS_WINDOW(old_clk))
+        gtk_window_destroy(GTK_WINDOW(old_clk));
+
+    /* Rebuild Status Capsule + Layer-Shell Window */
+    cleanup_panel_status(state);
+    if (state->clip_window && GTK_IS_WINDOW(state->clip_window))
+        gtk_window_destroy(GTK_WINDOW(state->clip_window));
+    if (state->kbd_window && GTK_IS_WINDOW(state->kbd_window))
+        gtk_window_destroy(GTK_WINDOW(state->kbd_window));
+    if (state->audio_window && GTK_IS_WINDOW(state->audio_window))
+        gtk_window_destroy(GTK_WINDOW(state->audio_window));
+    if (state->net_window && GTK_IS_WINDOW(state->net_window))
+        gtk_window_destroy(GTK_WINDOW(state->net_window));
+    if (state->bt_window && GTK_IS_WINDOW(state->bt_window))
+        gtk_window_destroy(GTK_WINDOW(state->bt_window));
+    if (state->bat_window && GTK_IS_WINDOW(state->bat_window))
+        gtk_window_destroy(GTK_WINDOW(state->bat_window));
+    if (state->notif_window && GTK_IS_WINDOW(state->notif_window))
+        gtk_window_destroy(GTK_WINDOW(state->notif_window));
+    if (state->sni_menu_window && GTK_IS_WINDOW(state->sni_menu_window))
+        gtk_window_destroy(GTK_WINDOW(state->sni_menu_window));
+
+    state->clip_window = NULL;
+    state->kbd_window = NULL;
+    state->audio_window = NULL;
+    state->net_window = NULL;
+    state->bt_window = NULL;
+    state->bat_window = NULL;
+    state->notif_window = NULL;
+    state->sni_menu_window = NULL;
+
+    GtkWidget *old_st = state->status_window;
+    GtkWidget *status_capsule = build_status_capsule(state);
+    state->status_window = create_capsule_layer_window(
+        state->app, "Blurred Panel - Status", FALSE, TRUE, FALSE, status_capsule);
+    gtk_window_present(GTK_WINDOW(state->status_window));
+    if (old_st && GTK_IS_WINDOW(old_st))
+        gtk_window_destroy(GTK_WINDOW(old_st));
+
+    if (state->clip_button)
+        gtk_widget_set_visible(state->clip_button, state->show_clipboard);
+    if (state->kbd_button)
+        gtk_widget_set_visible(state->kbd_button, state->show_keyboard);
+    if (state->notif_button)
+        gtk_widget_set_visible(state->notif_button, state->show_notifications);
+}
+
 void activate_panel(GtkApplication *app, gpointer user_data)
 {
     (void)user_data;
 
     PanelState *state = g_new0(PanelState, 1);
     state->app = app;
+    load_panel_config(state);
+    apply_panel_font_css(state);
     g_object_set_data(G_OBJECT(app), "panel-state", state);
 
     load_panel_css();
@@ -215,4 +283,6 @@ void activate_panel(GtkApplication *app, gpointer user_data)
     gtk_window_present(GTK_WINDOW(state->ws_window));
     gtk_window_present(GTK_WINDOW(state->clock_window));
     gtk_window_present(GTK_WINDOW(state->status_window));
+    apply_panel_config_live(state);
+    init_panel_config_monitor(state);
 }
