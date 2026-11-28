@@ -39,6 +39,12 @@ static void hide_all_status_popups(PanelState *state, const GtkWidget *except_wi
         gtk_widget_set_visible(state->audio_window, FALSE);
     if (state->net_window && state->net_window != except_win)
         gtk_widget_set_visible(state->net_window, FALSE);
+    if (state->bt_window && state->bt_window != except_win)
+        gtk_widget_set_visible(state->bt_window, FALSE);
+    if (state->bat_window && state->bat_window != except_win)
+        gtk_widget_set_visible(state->bat_window, FALSE);
+    if (state->notif_window && state->notif_window != except_win)
+        gtk_widget_set_visible(state->notif_window, FALSE);
     if (state->sni_menu_window && state->sni_menu_window != except_win)
         gtk_widget_set_visible(state->sni_menu_window, FALSE);
     if (state->calendar_window && state->calendar_window != except_win)

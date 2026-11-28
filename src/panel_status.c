@@ -8,6 +8,9 @@ static gboolean on_status_poll_tick(gpointer user_data)
 
     refresh_audio_state(state);
     refresh_network_state(state, FALSE);
+    refresh_bluetooth_state(state);
+    refresh_battery_state(state);
+    refresh_notifications_state(state);
     return G_SOURCE_CONTINUE;
 }
 
@@ -55,12 +58,18 @@ GtkWidget *build_status_capsule(PanelState *state)
     gtk_box_append(GTK_BOX(box), build_keyboard_control(state));
     gtk_box_append(GTK_BOX(box), build_audio_control(state));
     gtk_box_append(GTK_BOX(box), build_network_control(state));
+    gtk_box_append(GTK_BOX(box), build_bluetooth_control(state));
+    gtk_box_append(GTK_BOX(box), build_battery_control(state));
+    gtk_box_append(GTK_BOX(box), build_notifications_control(state));
 
     gtk_overlay_add_overlay(GTK_OVERLAY(overlay), box);
     gtk_overlay_set_measure_overlay(GTK_OVERLAY(overlay), box, TRUE);
 
     refresh_audio_state(state);
     refresh_network_state(state, FALSE);
+    refresh_bluetooth_state(state);
+    refresh_battery_state(state);
+    refresh_notifications_state(state);
     state->status_timer_id = g_timeout_add_seconds(5, on_status_poll_tick, state);
 
     return overlay;

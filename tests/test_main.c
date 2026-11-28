@@ -189,6 +189,75 @@ static void test_sni_service_arg_and_pixmap_parsing(void)
     g_assert_null(sni_texture_from_argb32(4, 4, argb, 16));
 }
 
+static void test_workspaces_four_and_add_button(void)
+{
+    PanelState state;
+    memset(&state, 0, sizeof(state));
+    state.app = GTK_APPLICATION(g_application_get_default());
+
+    GtkWidget *cap = build_workspaces_capsule(&state);
+    g_assert_nonnull(cap);
+    g_object_ref_sink(cap);
+
+    /* Ensure default 4-workspace layout + '+' button when Wayfire socket is absent */
+    if (!g_getenv("WAYFIRE_SOCKET"))
+    {
+        g_assert_cmpint(state.ws_count, ==, 4);
+        g_assert_nonnull(state.ws_add_button);
+        g_assert_true(GTK_IS_BUTTON(state.ws_add_button));
+    }
+
+    cleanup_wayfire_workspaces(&state);
+    g_object_unref(cap);
+}
+
+static void test_mako_notifications_control(void)
+{
+    PanelState state;
+    memset(&state, 0, sizeof(state));
+    state.app = gtk_application_new("com.github.blurredpanel.test.notif", G_APPLICATION_DEFAULT_FLAGS);
+    g_application_register(G_APPLICATION(state.app), NULL, NULL);
+
+    GtkWidget *btn = build_notifications_control(&state);
+    g_assert_nonnull(btn);
+    g_assert_nonnull(state.notif_window);
+    g_assert_nonnull(state.notif_list_box);
+    g_object_ref_sink(btn);
+
+    refresh_notifications_state(&state);
+    g_assert_nonnull(gtk_widget_get_first_child(state.notif_list_box));
+
+    gtk_window_destroy(GTK_WINDOW(state.notif_window));
+    g_object_unref(btn);
+    g_object_unref(state.app);
+}
+
+static void test_bluetooth_and_battery_controls(void)
+{
+    PanelState state;
+    memset(&state, 0, sizeof(state));
+    state.app = gtk_application_new("com.github.blurredpanel.test.hw", G_APPLICATION_DEFAULT_FLAGS);
+    g_application_register(G_APPLICATION(state.app), NULL, NULL);
+
+    GtkWidget *bt_btn = build_bluetooth_control(&state);
+    g_assert_nonnull(bt_btn);
+    g_assert_nonnull(state.bt_window);
+    g_object_ref_sink(bt_btn);
+    refresh_bluetooth_state(&state);
+
+    GtkWidget *bat_btn = build_battery_control(&state);
+    g_assert_nonnull(bat_btn);
+    g_assert_nonnull(state.bat_window);
+    g_object_ref_sink(bat_btn);
+    refresh_battery_state(&state);
+
+    gtk_window_destroy(GTK_WINDOW(state.bt_window));
+    gtk_window_destroy(GTK_WINDOW(state.bat_window));
+    g_object_unref(bt_btn);
+    g_object_unref(bat_btn);
+    g_object_unref(state.app);
+}
+
 int main(int argc, char **argv)
 {
     g_setenv("GSK_RENDERER", "cairo", FALSE);
@@ -206,6 +275,9 @@ int main(int argc, char **argv)
     g_test_add_func("/panel/keyboard_control", test_keyboard_control_lifecycle);
     g_test_add_func("/panel/wpctl_volume_parser", test_wpctl_volume_parser);
     g_test_add_func("/panel/sni_parsing_and_pixmap", test_sni_service_arg_and_pixmap_parsing);
+    g_test_add_func("/panel/workspaces_four_and_add_button", test_workspaces_four_and_add_button);
+    g_test_add_func("/panel/mako_notifications_control", test_mako_notifications_control);
+    g_test_add_func("/panel/bluetooth_and_battery_controls", test_bluetooth_and_battery_controls);
 
     return g_test_run();
 }

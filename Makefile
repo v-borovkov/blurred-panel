@@ -18,6 +18,9 @@ SRCS = src/main.c \
        src/panel_keyboard.c \
        src/panel_audio.c \
        src/panel_network.c \
+       src/panel_notifications.c \
+       src/panel_bluetooth.c \
+       src/panel_battery.c \
        src/panel_status.c \
        src/panel_ui.c
 

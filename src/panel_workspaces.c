@@ -212,6 +212,53 @@ static gboolean on_wayfire_ipc_event(GIOChannel *source, GIOCondition cond, gpoi
     return G_SOURCE_CONTINUE;
 }
 
+static void rebuild_workspace_buttons(PanelState *state);
+
+static void on_add_workspace_clicked(GtkButton *btn, gpointer user_data)
+{
+    (void)btn;
+    PanelState *state = (PanelState *)user_data;
+    if (!state || state->ws_count >= MAX_WORKSPACES)
+        return;
+
+    int new_cols = state->ws_cols + 1;
+    int new_rows = state->ws_rows > 0 ? state->ws_rows : 1;
+    if (new_cols * new_rows > MAX_WORKSPACES)
+        return;
+
+    char *wf_path = g_build_filename(g_get_user_config_dir(), "wayfire.ini", NULL);
+    char *contents = NULL;
+    if (g_file_get_contents(wf_path, &contents, NULL, NULL))
+    {
+        char **lines = g_strsplit(contents, "\n", -1);
+        gboolean in_core = FALSE;
+        for (int i = 0; lines && lines[i]; i++)
+        {
+            char *trimmed = g_strstrip(g_strdup(lines[i]));
+            if (trimmed[0] == '[')
+                in_core = (g_strcmp0(trimmed, "[core]") == 0);
+            else if (in_core && g_str_has_prefix(trimmed, "vwidth"))
+            {
+                g_free(lines[i]);
+                lines[i] = g_strdup_printf("vwidth = %d", new_cols);
+            }
+            g_free(trimmed);
+        }
+        char *updated = g_strjoinv("\n", lines);
+        g_file_set_contents(wf_path, updated, -1, NULL);
+        g_free(updated);
+        g_strfreev(lines);
+        g_free(contents);
+    }
+    g_free(wf_path);
+
+    state->ws_cols = new_cols;
+    state->ws_rows = new_rows;
+    state->ws_count = new_cols * new_rows;
+    rebuild_workspace_buttons(state);
+    switch_wayfire_workspace(state, state->ws_count - 1);
+}
+
 static void rebuild_workspace_buttons(PanelState *state)
 {
     GtkWidget *child = gtk_widget_get_first_child(state->ws_box);
@@ -234,6 +281,17 @@ static void rebuild_workspace_buttons(PanelState *state)
 
         state->ws_buttons[i] = btn;
         gtk_box_append(GTK_BOX(state->ws_box), btn);
+    }
+
+    state->ws_add_button = NULL;
+    if (state->ws_count < MAX_WORKSPACES)
+    {
+        GtkWidget *add_btn = gtk_button_new_with_label("+");
+        gtk_widget_add_css_class(add_btn, "panel-ws-btn");
+        gtk_widget_set_tooltip_text(add_btn, "Add Workspace");
+        g_signal_connect(add_btn, "clicked", G_CALLBACK(on_add_workspace_clicked), state);
+        state->ws_add_button = add_btn;
+        gtk_box_append(GTK_BOX(state->ws_box), add_btn);
     }
 
     update_workspace_buttons_ui(state);

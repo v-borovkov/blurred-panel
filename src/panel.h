@@ -92,6 +92,32 @@ typedef struct {
     GtkWidget *net_status_label;
     GtkWidget *net_wifi_list;
 
+    /* Notifications (panel_notifications.c) */
+    GtkWidget *notif_button;
+    GtkWidget *notif_icon;
+    GtkWidget *notif_badge_label;
+    GtkWidget *notif_window;
+    GtkWidget *notif_list_box;
+
+    /* Bluetooth (panel_bluetooth.c) */
+    GtkWidget *bt_button;
+    GtkWidget *bt_icon;
+    GtkWidget *bt_window;
+    GtkWidget *bt_power_switch;
+    GtkWidget *bt_status_label;
+    GtkWidget *bt_dev_list;
+    gboolean bt_updating_ui;
+
+    /* Battery (panel_battery.c) */
+    GtkWidget *bat_button;
+    GtkWidget *bat_icon;
+    GtkWidget *bat_label;
+    GtkWidget *bat_window;
+    GtkWidget *bat_detail_label;
+
+    /* Workspaces '+' button */
+    GtkWidget *ws_add_button;
+
     guint status_timer_id;
 } PanelState;
 
@@ -130,6 +156,18 @@ void refresh_audio_state(PanelState *state);
 /* panel_network.c */
 GtkWidget *build_network_control(PanelState *state);
 void refresh_network_state(PanelState *state, gboolean scan_wifi);
+
+/* panel_notifications.c */
+GtkWidget *build_notifications_control(PanelState *state);
+void refresh_notifications_state(PanelState *state);
+
+/* panel_bluetooth.c */
+GtkWidget *build_bluetooth_control(PanelState *state);
+void refresh_bluetooth_state(PanelState *state);
+
+/* panel_battery.c */
+GtkWidget *build_battery_control(PanelState *state);
+void refresh_battery_state(PanelState *state);
 
 /* panel_status.c */
 GtkWidget *build_status_capsule(PanelState *state);
