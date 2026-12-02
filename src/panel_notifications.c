@@ -2,91 +2,102 @@
 #include <string.h>
 #include <stdlib.h>
 
-static char *json_extract_string_after(const char *start, const char *end, const char *key)
+typedef struct {
+    int id;
+    gboolean is_active;
+    char *app_name;
+    char *summary;
+    char *body;
+} NotifEntry;
+
+static void notif_entry_free(NotifEntry *e)
 {
-    if (!start || !end || start >= end || !key)
-        return NULL;
-
-    char *pat = g_strdup_printf("\"%s\"", key);
-    const char *p = g_strstr_len(start, end - start, pat);
-    size_t plen = strlen(pat);
-    g_free(pat);
-    if (!p)
-        return NULL;
-
-    const char *colon = memchr(p + plen, ':', end - (p + plen));
-    if (!colon)
-        return NULL;
-
-    const char *q1 = memchr(colon + 1, '"', end - (colon + 1));
-    if (!q1)
-        return NULL;
-    q1++;
-
-    GString *out = g_string_new(NULL);
-    for (const char *c = q1; c < end; c++)
-    {
-        if (*c == '\\' && (c + 1) < end)
-        {
-            c++;
-            switch (*c)
-            {
-            case 'n':
-            case 'r':
-            case 't':
-                g_string_append_c(out, ' ');
-                break;
-            case '"':
-            case '\\':
-            case '/':
-                g_string_append_c(out, *c);
-                break;
-            default:
-                g_string_append_c(out, *c);
-                break;
-            }
-        }
-        else if (*c == '"')
-        {
-            return g_string_free(out, FALSE);
-        }
-        else
-        {
-            g_string_append_c(out, *c);
-        }
-    }
-    g_string_free(out, TRUE);
-    return NULL;
+    if (!e)
+        return;
+    g_free(e->app_name);
+    g_free(e->summary);
+    g_free(e->body);
+    g_free(e);
 }
 
-static int json_extract_int_after(const char *start, const char *end, const char *key, int fallback)
+static void parse_mako_output(const char *raw, gboolean is_active, GPtrArray *entries)
 {
-    if (!start || !end || start >= end || !key)
-        return fallback;
+    if (!raw || !*raw || !entries)
+        return;
 
-    char *pat = g_strdup_printf("\"%s\"", key);
-    const char *p = g_strstr_len(start, end - start, pat);
-    size_t plen = strlen(pat);
-    g_free(pat);
-    if (!p)
-        return fallback;
+    char **lines = g_strsplit(raw, "\n", -1);
+    NotifEntry *cur = NULL;
 
-    const char *colon = memchr(p + plen, ':', end - (p + plen));
-    if (!colon)
-        return fallback;
+    for (int i = 0; lines[i] != NULL; i++)
+    {
+        const char *line = lines[i];
+        if (g_str_has_prefix(line, "Notification "))
+        {
+            if (cur)
+                g_ptr_array_add(entries, cur);
 
-    return atoi(colon + 1);
+            cur = g_new0(NotifEntry, 1);
+            cur->is_active = is_active;
+
+            const char *num_start = line + strlen("Notification ");
+            char *colon = strchr(num_start, ':');
+            cur->id = atoi(num_start);
+            if (colon)
+            {
+                const char *sum = colon + 1;
+                while (*sum == ' ')
+                    sum++;
+                cur->summary = g_strdup(sum);
+            }
+        }
+        else if (cur && (line[0] == ' ' || line[0] == '\t'))
+        {
+            const char *trimmed = line;
+            while (*trimmed == ' ' || *trimmed == '\t')
+                trimmed++;
+
+            if (g_str_has_prefix(trimmed, "App name:"))
+            {
+                const char *val = trimmed + strlen("App name:");
+                while (*val == ' ')
+                    val++;
+                g_free(cur->app_name);
+                cur->app_name = g_strdup(val);
+            }
+            else if (g_str_has_prefix(trimmed, "Body:"))
+            {
+                const char *val = trimmed + strlen("Body:");
+                while (*val == ' ')
+                    val++;
+                g_free(cur->body);
+                cur->body = g_strdup(val);
+            }
+        }
+    }
+
+    if (cur)
+        g_ptr_array_add(entries, cur);
+
+    g_strfreev(lines);
 }
 
 static void on_notif_dismiss_clicked(GtkButton *btn, gpointer user_data)
 {
     PanelState *state = (PanelState *)user_data;
     int id = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(btn), "notif-id"));
+    gboolean is_active = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(btn), "notif-active"));
     if (id > 0)
     {
-        char *cmd = g_strdup_printf("makoctl dismiss -n %d", id);
-        g_free(run_cmd_sync(cmd));
-        g_free(cmd);
+        if (is_active)
+        {
+            char *cmd = g_strdup_printf("makoctl dismiss -n %d", id);
+            g_free(run_cmd_sync(cmd));
+            g_free(cmd);
+        }
+        else
+        {
+            g_free(run_cmd_sync("makoctl reload"));
+        }
     }
     refresh_notifications_state(state);
 }
@@ -96,6 +107,7 @@ static void on_notif_clear_all_clicked(GtkButton *btn, gpointer user_data)
     (void)btn;
     PanelState *state = (PanelState *)user_data;
     g_free(run_cmd_sync("makoctl dismiss -a"));
+    g_free(run_cmd_sync("makoctl reload"));
     refresh_notifications_state(state);
 }
 
@@ -120,91 +132,73 @@ void refresh_notifications_state(PanelState *state)
         child = next;
     }
 
-    char *raw = run_cmd_sync("makoctl history 2>/dev/null");
-    int count = 0;
+    GPtrArray *entries = g_ptr_array_new_with_free_func((GDestroyNotify)notif_entry_free);
 
-    if (raw && *raw != '\0')
+    char *raw_active = run_cmd_sync("makoctl list 2>/dev/null");
+    parse_mako_output(raw_active, TRUE, entries);
+    g_free(raw_active);
+
+    char *raw_hist = run_cmd_sync("makoctl history 2>/dev/null");
+    parse_mako_output(raw_hist, FALSE, entries);
+    g_free(raw_hist);
+
+    int count = (int)entries->len;
+
+    for (guint i = 0; i < entries->len; i++)
     {
-        const char *scan = raw;
-        const char *end_all = raw + strlen(raw);
-        while (scan < end_all)
+        NotifEntry *e = g_ptr_array_index(entries, i);
+
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+        gtk_widget_add_css_class(row, "panel-notif-card");
+
+        GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+        gtk_widget_set_hexpand(vbox, TRUE);
+        gtk_widget_set_valign(vbox, GTK_ALIGN_CENTER);
+
+        char *hdr = g_strdup_printf("%s%s%s",
+                                    (e->app_name && *e->app_name) ? e->app_name : "Notification",
+                                    (e->summary && *e->summary) ? " — " : "",
+                                    (e->summary && *e->summary) ? e->summary : "");
+        GtkWidget *title_lbl = gtk_label_new(hdr);
+        gtk_widget_set_halign(title_lbl, GTK_ALIGN_START);
+        gtk_label_set_ellipsize(GTK_LABEL(title_lbl), PANGO_ELLIPSIZE_END);
+        gtk_label_set_max_width_chars(GTK_LABEL(title_lbl), 34);
+        gtk_widget_add_css_class(title_lbl, "panel-popup-title");
+        gtk_box_append(GTK_BOX(vbox), title_lbl);
+        g_free(hdr);
+
+        if (e->body && *e->body)
         {
-            const char *app_key = strstr(scan, "\"app-name\"");
-            if (!app_key)
-                break;
-
-            /* Walk backwards slightly to capture "id" in the same notification object */
-            const char *obj_start = app_key;
-            for (int back = 0; back < 260 && obj_start > raw; back++, obj_start--)
-            {
-                if (*obj_start == '{')
-                    break;
-            }
-            const char *next_app = strstr(app_key + 10, "\"app-name\"");
-            const char *obj_end = next_app ? next_app : end_all;
-
-            int nid = json_extract_int_after(obj_start, obj_end, "id", 0);
-            char *app_name = json_extract_string_after(obj_start, obj_end, "app-name");
-            char *summary = json_extract_string_after(obj_start, obj_end, "summary");
-            char *body = json_extract_string_after(obj_start, obj_end, "body");
-
-            if (summary || body || app_name)
-            {
-                count++;
-                GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-                gtk_widget_add_css_class(row, "panel-popup-card");
-
-                GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-                gtk_widget_set_hexpand(vbox, TRUE);
-
-                char *hdr = g_strdup_printf("%s%s%s",
-                                            (app_name && *app_name) ? app_name : "Notification",
-                                            (summary && *summary) ? " — " : "",
-                                            (summary && *summary) ? summary : "");
-                GtkWidget *title_lbl = gtk_label_new(hdr);
-                gtk_widget_set_halign(title_lbl, GTK_ALIGN_START);
-                gtk_label_set_ellipsize(GTK_LABEL(title_lbl), PANGO_ELLIPSIZE_END);
-                gtk_label_set_max_width_chars(GTK_LABEL(title_lbl), 34);
-                gtk_widget_add_css_class(title_lbl, "panel-popup-title");
-                gtk_box_append(GTK_BOX(vbox), title_lbl);
-                g_free(hdr);
-
-                if (body && *body)
-                {
-                    GtkWidget *body_lbl = gtk_label_new(body);
-                    gtk_widget_set_halign(body_lbl, GTK_ALIGN_START);
-                    gtk_label_set_ellipsize(GTK_LABEL(body_lbl), PANGO_ELLIPSIZE_END);
-                    gtk_label_set_max_width_chars(GTK_LABEL(body_lbl), 38);
-                    gtk_widget_add_css_class(body_lbl, "panel-popup-muted");
-                    gtk_box_append(GTK_BOX(vbox), body_lbl);
-                }
-
-                gtk_box_append(GTK_BOX(row), vbox);
-
-                if (nid > 0)
-                {
-                    GtkWidget *xbtn = gtk_button_new_from_icon_name("window-close-symbolic");
-                    gtk_widget_add_css_class(xbtn, "panel-mute-btn");
-                    gtk_widget_set_valign(xbtn, GTK_ALIGN_CENTER);
-                    g_object_set_data(G_OBJECT(xbtn), "notif-id", GINT_TO_POINTER(nid));
-                    g_signal_connect(xbtn, "clicked", G_CALLBACK(on_notif_dismiss_clicked), state);
-                    gtk_box_append(GTK_BOX(row), xbtn);
-                }
-
-                gtk_box_append(GTK_BOX(state->notif_list_box), row);
-            }
-
-            g_free(app_name);
-            g_free(summary);
-            g_free(body);
-            scan = app_key + 10;
+            GtkWidget *body_lbl = gtk_label_new(e->body);
+            gtk_widget_set_halign(body_lbl, GTK_ALIGN_START);
+            gtk_label_set_ellipsize(GTK_LABEL(body_lbl), PANGO_ELLIPSIZE_END);
+            gtk_label_set_max_width_chars(GTK_LABEL(body_lbl), 38);
+            gtk_widget_add_css_class(body_lbl, "panel-popup-muted");
+            gtk_box_append(GTK_BOX(vbox), body_lbl);
         }
+
+        gtk_box_append(GTK_BOX(row), vbox);
+
+        if (e->id > 0 && e->is_active)
+        {
+            GtkWidget *xbtn = gtk_button_new_from_icon_name("window-close-symbolic");
+            gtk_widget_add_css_class(xbtn, "panel-notif-close-btn");
+            gtk_widget_set_halign(xbtn, GTK_ALIGN_END);
+            gtk_widget_set_valign(xbtn, GTK_ALIGN_CENTER);
+            g_object_set_data(G_OBJECT(xbtn), "notif-id", GINT_TO_POINTER(e->id));
+            g_object_set_data(G_OBJECT(xbtn), "notif-active", GINT_TO_POINTER(e->is_active));
+            g_signal_connect(xbtn, "clicked", G_CALLBACK(on_notif_dismiss_clicked), state);
+            gtk_box_append(GTK_BOX(row), xbtn);
+        }
+
+        gtk_box_append(GTK_BOX(state->notif_list_box), row);
     }
-    g_free(raw);
+
+    g_ptr_array_free(entries, TRUE);
 
     if (count == 0)
     {
-        GtkWidget *empty = gtk_label_new("No past notifications in Mako history");
+        GtkWidget *empty = gtk_label_new("No notifications in Mako history");
         gtk_widget_add_css_class(empty, "panel-popup-muted");
         gtk_widget_set_margin_top(empty, 24);
         gtk_box_append(GTK_BOX(state->notif_list_box), empty);
@@ -268,12 +262,13 @@ GtkWidget *build_notifications_control(PanelState *state)
     gtk_box_append(GTK_BOX(vbox), hdr);
 
     GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
 
-gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-gtk_widget_set_vexpand(scroll, TRUE);
-GtkWidget *list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), list);
-gtk_box_append(GTK_BOX(vbox), scroll);
-state->notif_list_box = list;
-return btn;
+    GtkWidget *list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), list);
+    gtk_box_append(GTK_BOX(vbox), scroll);
+    state->notif_list_box = list;
+
+    return btn;
 }

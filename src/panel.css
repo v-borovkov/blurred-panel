@@ -232,10 +232,38 @@ button.panel-mute-btn:hover {
     border-color: rgba(255, 168, 82, 0.78);
 }
 
+button.panel-notif-close-btn:hover {
+    border-color: @accent_mid;
+}
+
+
 button.panel-mute-btn.muted {
     border-color: #ff5f56;
     color: #ff5f56;
 }
+
+.panel-notif-card {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 8px 10px 8px 12px;
+}
+
+button.panel-notif-close-btn {
+    background-image: linear-gradient(180deg, #434b5e 0%, #2f3544 100%);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    border-radius: 8px;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 0;
+    color: #f3f5f8;
+    box-shadow: none;
+}
+
+button.panel-notif-close-btn:hover {
+    border-color: rgba(255, 168, 82, 0.78);
+}
+
 
 scale.panel-audio-scale trough {
     background-color: rgba(255, 255, 255, 0.16);
@@ -354,6 +382,17 @@ window.theme-light button.panel-mute-btn {
     background-image: linear-gradient(180deg, #FFFFFF 0%, #E4EAF4 100%);
     color: #181C24;
 }
+
+window.theme-light .panel-notif-card {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(238, 243, 250, 0.75) 100%);
+    border-color: rgba(24, 28, 36, 0.14);
+}
+
+window.theme-light button.panel-notif-close-btn {
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #E4EAF4 100%);
+    color: #181C24;
+}
+
 
 window.theme-light button.panel-popup-row-btn {
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(238, 243, 250, 0.75) 100%);
