@@ -113,7 +113,7 @@ static void on_notif_clear_all_clicked(GtkButton *btn, gpointer user_data)
     g_free(raw_h);
     for (guint i = 0; i < all->len; i++)
     {
-        NotifEntry *e = g_ptr_array_index(all, i);
+        const NotifEntry *e = g_ptr_array_index(all, i);
         if (e->id > state->notif_cleared_max_id)
             state->notif_cleared_max_id = e->id;
     }
@@ -159,7 +159,7 @@ void refresh_notifications_state(PanelState *state)
 
     for (guint i = 0; i < entries->len; i++)
     {
-        NotifEntry *e = g_ptr_array_index(entries, i);
+        const NotifEntry *e = g_ptr_array_index(entries, i);
         if (e->id > 0 && e->id <= state->notif_cleared_max_id)
             continue;
         count++;
