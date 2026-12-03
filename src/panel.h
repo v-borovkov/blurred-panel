@@ -112,6 +112,7 @@ typedef struct {
     GtkWidget *notif_badge_label;
     GtkWidget *notif_window;
     GtkWidget *notif_list_box;
+    int notif_cleared_max_id;
 
     /* Bluetooth (panel_bluetooth.c) */
     GtkWidget *bt_button;

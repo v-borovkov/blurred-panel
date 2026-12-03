@@ -94,10 +94,8 @@ static void on_notif_dismiss_clicked(GtkButton *btn, gpointer user_data)
             g_free(run_cmd_sync(cmd));
             g_free(cmd);
         }
-        else
-        {
-            g_free(run_cmd_sync("makoctl reload"));
-        }
+        if (id > state->notif_cleared_max_id)
+            state->notif_cleared_max_id = id;
     }
     refresh_notifications_state(state);
 }
@@ -106,8 +104,23 @@ static void on_notif_clear_all_clicked(GtkButton *btn, gpointer user_data)
 {
     (void)btn;
     PanelState *state = (PanelState *)user_data;
-    g_free(run_cmd_sync("makoctl dismiss -a"));
-    g_free(run_cmd_sync("makoctl reload"));
+    GPtrArray *all = g_ptr_array_new_with_free_func((GDestroyNotify)notif_entry_free);
+    char *raw_a = run_cmd_sync("makoctl list 2>/dev/null");
+    parse_mako_output(raw_a, TRUE, all);
+    g_free(raw_a);
+    char *raw_h = run_cmd_sync("makoctl history 2>/dev/null");
+    parse_mako_output(raw_h, FALSE, all);
+    g_free(raw_h);
+    for (guint i = 0; i < all->len; i++)
+    {
+        NotifEntry *e = g_ptr_array_index(all, i);
+        if (e->id > state->notif_cleared_max_id)
+            state->notif_cleared_max_id = e->id;
+    }
+    g_ptr_array_free(all, TRUE);
+
+    g_free(run_cmd_sync("makoctl dismiss -a 2>/dev/null"));
+    g_spawn_command_line_async("sh -c 'systemctl --user restart mako 2>/dev/null || (pkill -x mako && mako &)'", NULL);
     refresh_notifications_state(state);
 }
 
@@ -142,11 +155,14 @@ void refresh_notifications_state(PanelState *state)
     parse_mako_output(raw_hist, FALSE, entries);
     g_free(raw_hist);
 
-    int count = (int)entries->len;
+    int count = 0;
 
     for (guint i = 0; i < entries->len; i++)
     {
         NotifEntry *e = g_ptr_array_index(entries, i);
+        if (e->id > 0 && e->id <= state->notif_cleared_max_id)
+            continue;
+        count++;
 
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         gtk_widget_add_css_class(row, "panel-notif-card");
