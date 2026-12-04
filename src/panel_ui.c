@@ -183,7 +183,7 @@ static GtkWidget *create_capsule_layer_window(GtkApplication *app,
         gtk_layer_set_exclusive_zone(GTK_WINDOW(win), -1);
 
     /* Let GTK natural width drive the surface size cleanly on every add/remove */
-    gtk_window_set_default_size(GTK_WINDOW(win), 1, PANEL_CAPSULE_HEIGHT);
+    gtk_window_set_default_size(GTK_WINDOW(win), 140, PANEL_CAPSULE_HEIGHT);
     gtk_widget_set_size_request(win, -1, PANEL_CAPSULE_HEIGHT);
     gtk_window_set_child(GTK_WINDOW(win), child);
     return win;
