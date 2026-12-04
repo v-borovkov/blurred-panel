@@ -23,6 +23,9 @@ int main(int argc, char **argv)
     if (g_strcmp0(g_getenv("WLR_RENDERER"), "pixman") == 0 || g_file_test("/sys/module/nouveau", G_FILE_TEST_EXISTS))
         g_setenv("GSK_RENDERER", "cairo", TRUE);
     else
+        if (g_strcmp0(g_getenv("WLR_RENDERER"), "pixman") == 0 || g_file_test("/sys/module/nouveau", G_FILE_TEST_EXISTS))
+        g_setenv("GSK_RENDERER", "cairo", TRUE);
+    else
         g_setenv("GSK_RENDERER", "gl", FALSE);
     g_setenv("GTK_A11Y", "none", FALSE);
     g_setenv("NO_AT_BRIDGE", "1", TRUE);
