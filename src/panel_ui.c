@@ -92,7 +92,7 @@ GtkWidget *create_status_overlay_window(PanelState *state,
     gtk_layer_set_layer(GTK_WINDOW(win), GTK_LAYER_SHELL_LAYER_OVERLAY);
     gtk_layer_set_namespace(GTK_WINDOW(win), "blurred-panel");
     gtk_layer_set_keyboard_mode(GTK_WINDOW(win), GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
-    gtk_layer_set_exclusive_zone(GTK_WINDOW(win), 0);
+    gtk_layer_set_exclusive_zone(GTK_WINDOW(win), -1);
 
     gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
     gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
@@ -180,7 +180,7 @@ static GtkWidget *create_capsule_layer_window(GtkApplication *app,
     if (own_exclusive_zone)
         gtk_layer_auto_exclusive_zone_enable(GTK_WINDOW(win));
     else
-        gtk_layer_set_exclusive_zone(GTK_WINDOW(win), 0);
+        gtk_layer_set_exclusive_zone(GTK_WINDOW(win), -1);
 
     /* Let GTK natural width drive the surface size cleanly on every add/remove */
     gtk_window_set_default_size(GTK_WINDOW(win), 140, PANEL_CAPSULE_HEIGHT);
