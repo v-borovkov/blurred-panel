@@ -30,7 +30,7 @@ TEST_SRCS = $(SRCS) tests/test_main.c
 OBJS = $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
 TEST_OBJS = $(patsubst %.c,$(TEST_BUILD_DIR)/%.o,$(TEST_SRCS))
 
-PKGS = gtk4 gtk4-layer-shell-0
+PKGS = gtk4-layer-shell-0 gtk4
 CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -O2 $(shell $(PKG_CONFIG) --cflags $(PKGS))
 LDFLAGS += $(shell $(PKG_CONFIG) --libs $(PKGS)) -lm
 

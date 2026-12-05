@@ -34,7 +34,7 @@ void refresh_bluetooth_state(PanelState *state)
 {
 if (!state || !state->bt_button)
 return;
-char *show_out = run_cmd_sync("bluetoothctl show 2>/dev/null");
+char *show_out = run_cmd_sync("timeout 1 bluetoothctl show </dev/null 2>/dev/null");
 if (!show_out || strstr(show_out, "Controller ") == NULL)
 {
 g_free(show_out);
@@ -69,7 +69,7 @@ if (state->bt_status_label)
 gtk_label_set_text(GTK_LABEL(state->bt_status_label), "Bluetooth is turned off");
 return;
 }
-char *devs = run_cmd_sync("bluetoothctl devices Paired 2>/dev/null || bluetoothctl paired-devices 2>/dev/null");
+char *devs = run_cmd_sync("timeout 1 bluetoothctl devices Paired </dev/null 2>/dev/null");
 int connected_cnt = 0;
 int total_cnt = 0;
 if (devs && *devs)
@@ -86,7 +86,7 @@ continue;
 *sp = '\0';
 const char *mac = p;
 const char *name = sp + 1;
-char *info_cmd = g_strdup_printf("bluetoothctl info %s 2>/dev/null", mac);
+char *info_cmd = g_strdup_printf("timeout 1 bluetoothctl info %s </dev/null 2>/dev/null", mac);
 char *info = run_cmd_sync(info_cmd);
 g_free(info_cmd);
 gboolean is_conn = (info && strstr(info, "Connected: yes") != NULL);

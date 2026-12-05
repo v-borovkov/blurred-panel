@@ -97,7 +97,7 @@ void apply_panel_config_live(PanelState *state)
 
     refresh_panel_clock(state);
 
-    if (state->app && state->clock_window && state->status_window)
+    if (state->app && state->clock_window && state->status_window && gtk_widget_get_mapped(state->clock_window))
         recreate_panel_capsule_windows(state);
 }
 
