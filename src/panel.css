@@ -403,3 +403,35 @@ window.theme-light button.panel-popup-row-btn {
 window.theme-light scale.panel-audio-scale trough {
     background-color: rgba(24, 28, 36, 0.16);
 }
+
+/* === Unified Slim Fullscreen Top Bar === */
+window.panel-fullscreen-bar .panel-capsule {
+    min-height: 28px;
+}
+window.panel-fullscreen-bar .panel-capsule-content {
+    padding: 0 10px;
+}
+window.panel-fullscreen-bar .panel-fullscreen-inner {
+    padding: 0 8px;
+    min-height: 28px;
+}
+window.panel-fullscreen-bar button.panel-ws-btn {
+    min-width: 22px;
+    min-height: 20px;
+    padding: 0 6px;
+    border-radius: 7px;
+    font-size: 11px;
+}
+window.panel-fullscreen-bar button.panel-clock-btn {
+    min-height: 20px;
+    padding: 1px 12px;
+    border-radius: 7px;
+}
+window.panel-fullscreen-bar .panel-clock-label {
+    font-size: 12px;
+}
+window.panel-fullscreen-bar button.panel-status-btn {
+    min-height: 20px;
+    padding: 0 7px;
+    border-radius: 7px;
+}

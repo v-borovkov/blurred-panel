@@ -132,10 +132,45 @@ static void draw_blurred_surface(cairo_t *cr, double x, double y, double w, doub
 
 void on_draw_panel_capsule(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
 {
-    (void)area;
     (void)data;
     if (width <= 0 || height <= 0)
         return;
+
+    GtkWidget *top = gtk_widget_get_ancestor(GTK_WIDGET(area), GTK_TYPE_WINDOW);
+    if (top && gtk_widget_has_css_class(top, "panel-fullscreen-bar")) {
+        cairo_save(cr);
+        cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+        cairo_paint(cr);
+        cairo_restore(cr);
+
+        const BlurredSharedTheme *bt = blurred_theme_get();
+        double op = bt->blur_enabled ? MIN(0.92, bt->glass_opacity + 0.22) : 0.96;
+        cairo_pattern_t *bg = cairo_pattern_create_linear(0, 0, (double)width, 0);
+        if (bt->is_light) {
+            cairo_pattern_add_color_stop_rgba(bg, 0.0, 245.0/255.0, 248.0/255.0, 253.0/255.0, op);
+            cairo_pattern_add_color_stop_rgba(bg, 1.0, 226.0/255.0, 232.0/255.0, 244.0/255.0, op);
+        } else {
+            cairo_pattern_add_color_stop_rgba(bg, 0.0, 22.0/255.0, 26.0/255.0, 35.0/255.0, op);
+            cairo_pattern_add_color_stop_rgba(bg, 0.5, 16.0/255.0, 19.0/255.0, 27.0/255.0, op);
+            cairo_pattern_add_color_stop_rgba(bg, 1.0, 22.0/255.0, 26.0/255.0, 35.0/255.0, op);
+        }
+        cairo_set_source(cr, bg);
+        cairo_rectangle(cr, 0, 0, (double)width, (double)height);
+        cairo_fill(cr);
+        cairo_pattern_destroy(bg);
+
+        cairo_pattern_t *line = cairo_pattern_create_linear(0, 0, (double)width, 0);
+        cairo_pattern_add_color_stop_rgba(line, 0.0, bt->accent_start.red, bt->accent_start.green, bt->accent_start.blue, 0.85);
+        cairo_pattern_add_color_stop_rgba(line, 0.5, bt->accent_mid.red, bt->accent_mid.green, bt->accent_mid.blue, 0.90);
+        cairo_pattern_add_color_stop_rgba(line, 1.0, bt->accent_end.red, bt->accent_end.green, bt->accent_end.blue, 0.85);
+        cairo_set_source(cr, line);
+        cairo_set_line_width(cr, 1.5);
+        cairo_move_to(cr, 0, (double)height - 0.75);
+        cairo_line_to(cr, (double)width, (double)height - 0.75);
+        cairo_stroke(cr);
+        cairo_pattern_destroy(line);
+        return;
+    }
 
     double pad = 5.0;
     double x = pad;

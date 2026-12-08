@@ -6,6 +6,7 @@
 #include "blurred_theme.h"
 
 #define PANEL_CAPSULE_HEIGHT 40
+#define PANEL_FULLSCREEN_HEIGHT 28
 #define PANEL_MARGIN_TOP 8
 #define PANEL_MARGIN_SIDE 14
 #define MAX_WORKSPACES 9
@@ -25,6 +26,12 @@ typedef struct {
     GtkWidget *clock_window;
     GtkWidget *status_window;
     GtkWidget *status_bg;
+    GtkWidget *ws_capsule;
+    GtkWidget *clock_capsule;
+    GtkWidget *status_capsule;
+    GtkWidget *fs_center_box;
+    gboolean is_fullscreen;
+    gboolean is_fs_exclusive;
 
     /* Left Capsule: Wayfire Workspaces */
     GtkWidget *ws_box;
@@ -198,6 +205,7 @@ void cleanup_panel_status(PanelState *state);
 
 /* panel_ui.c */
 void activate_panel(GtkApplication *app, gpointer user_data);
+void set_panel_fullscreen_mode(PanelState *state, gboolean merged_bar, gboolean reserve_exclusive);
 void recreate_panel_capsule_windows(PanelState *state);
 GtkWidget *create_status_overlay_window(PanelState *state,
                                         const char *title,

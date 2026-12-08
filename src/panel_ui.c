@@ -189,10 +189,148 @@ static GtkWidget *create_capsule_layer_window(GtkApplication *app,
     return win;
 }
 
+void set_panel_fullscreen_mode(PanelState *state, gboolean fullscreen, gboolean reserve_exclusive)
+{
+    if (!state || !state->ws_window || !state->clock_window || !state->status_window)
+        return;
+    if (state->is_fullscreen == fullscreen && state->is_fs_exclusive == reserve_exclusive)
+        return;
+    if (state->is_fullscreen && fullscreen && state->is_fs_exclusive != reserve_exclusive)
+    {
+        state->is_fs_exclusive = reserve_exclusive;
+        gtk_layer_set_exclusive_zone(GTK_WINDOW(state->ws_window), reserve_exclusive ? PANEL_FULLSCREEN_HEIGHT : -1);
+        return;
+    }
+
+    state->is_fullscreen = fullscreen;
+    state->is_fs_exclusive = reserve_exclusive;
+    hide_all_status_popups(state, NULL);
+
+    if (fullscreen)
+    {
+        if (state->clock_capsule && gtk_widget_get_parent(state->clock_capsule) == state->clock_window)
+        {
+            g_object_ref(state->clock_capsule);
+            gtk_window_set_child(GTK_WINDOW(state->clock_window), NULL);
+        }
+        if (state->status_capsule && gtk_widget_get_parent(state->status_capsule) == state->status_window)
+        {
+            g_object_ref(state->status_capsule);
+            gtk_window_set_child(GTK_WINDOW(state->status_window), NULL);
+        }
+        if (state->ws_capsule && gtk_widget_get_parent(state->ws_capsule) == state->ws_window)
+        {
+            g_object_ref(state->ws_capsule);
+            gtk_window_set_child(GTK_WINDOW(state->ws_window), NULL);
+        }
+
+        gtk_widget_set_visible(state->clock_window, FALSE);
+        gtk_widget_set_visible(state->status_window, FALSE);
+
+        GtkWidget *overlay = gtk_overlay_new();
+        gtk_widget_add_css_class(overlay, "panel-fullscreen-bar");
+
+        GtkWidget *bg = gtk_drawing_area_new();
+        gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(bg), on_draw_panel_capsule, NULL, NULL);
+        blurred_theme_register_canvas(bg);
+        gtk_overlay_set_child(GTK_OVERLAY(overlay), bg);
+
+        GtkWidget *cbox = gtk_center_box_new();
+        gtk_widget_add_css_class(cbox, "panel-fullscreen-inner");
+        gtk_widget_set_valign(cbox, GTK_ALIGN_CENTER);
+
+        if (state->ws_capsule)
+        {
+            gtk_center_box_set_start_widget(GTK_CENTER_BOX(cbox), state->ws_capsule);
+            g_object_unref(state->ws_capsule);
+        }
+        if (state->clock_capsule)
+        {
+            gtk_center_box_set_center_widget(GTK_CENTER_BOX(cbox), state->clock_capsule);
+            g_object_unref(state->clock_capsule);
+        }
+        if (state->status_capsule)
+        {
+            gtk_center_box_set_end_widget(GTK_CENTER_BOX(cbox), state->status_capsule);
+            g_object_unref(state->status_capsule);
+        }
+
+        gtk_overlay_add_overlay(GTK_OVERLAY(overlay), cbox);
+        gtk_overlay_set_measure_overlay(GTK_OVERLAY(overlay), cbox, TRUE);
+        state->fs_center_box = cbox;
+
+        gtk_widget_add_css_class(state->ws_window, "panel-fullscreen-bar");
+        gtk_layer_set_layer(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_LAYER_OVERLAY);
+        gtk_layer_set_anchor(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+        gtk_layer_set_anchor(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+        gtk_layer_set_anchor(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+        gtk_layer_set_margin(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_TOP, 0);
+        gtk_layer_set_margin(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_LEFT, 0);
+        gtk_layer_set_margin(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_RIGHT, 0);
+        gtk_layer_set_exclusive_zone(GTK_WINDOW(state->ws_window), reserve_exclusive ? PANEL_FULLSCREEN_HEIGHT : -1);
+
+        gtk_widget_set_size_request(state->ws_window, -1, PANEL_FULLSCREEN_HEIGHT);
+        gtk_window_set_default_size(GTK_WINDOW(state->ws_window), -1, PANEL_FULLSCREEN_HEIGHT);
+        gtk_window_set_child(GTK_WINDOW(state->ws_window), overlay);
+    }
+    else
+    {
+        if (state->fs_center_box)
+        {
+            if (state->ws_capsule)
+                g_object_ref(state->ws_capsule);
+            if (state->clock_capsule)
+                g_object_ref(state->clock_capsule);
+            if (state->status_capsule)
+                g_object_ref(state->status_capsule);
+
+            gtk_center_box_set_start_widget(GTK_CENTER_BOX(state->fs_center_box), NULL);
+            gtk_center_box_set_center_widget(GTK_CENTER_BOX(state->fs_center_box), NULL);
+            gtk_center_box_set_end_widget(GTK_CENTER_BOX(state->fs_center_box), NULL);
+            state->fs_center_box = NULL;
+        }
+
+        gtk_widget_remove_css_class(state->ws_window, "panel-fullscreen-bar");
+        gtk_layer_set_layer(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_LAYER_TOP);
+        gtk_layer_set_anchor(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+        gtk_layer_set_anchor(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+        gtk_layer_set_anchor(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_RIGHT, FALSE);
+        gtk_layer_set_margin(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_TOP, PANEL_MARGIN_TOP);
+        gtk_layer_set_margin(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_LEFT, PANEL_MARGIN_SIDE);
+        gtk_layer_set_margin(GTK_WINDOW(state->ws_window), GTK_LAYER_SHELL_EDGE_RIGHT, 0);
+        gtk_layer_set_exclusive_zone(GTK_WINDOW(state->ws_window), -1);
+        gtk_widget_set_size_request(state->ws_window, 120, PANEL_CAPSULE_HEIGHT);
+        gtk_window_set_default_size(GTK_WINDOW(state->ws_window), 140, PANEL_CAPSULE_HEIGHT);
+
+        if (state->ws_capsule)
+        {
+            gtk_window_set_child(GTK_WINDOW(state->ws_window), state->ws_capsule);
+            g_object_unref(state->ws_capsule);
+        }
+        if (state->clock_capsule)
+        {
+            gtk_window_set_child(GTK_WINDOW(state->clock_window), state->clock_capsule);
+            g_object_unref(state->clock_capsule);
+        }
+        if (state->status_capsule)
+        {
+            gtk_window_set_child(GTK_WINDOW(state->status_window), state->status_capsule);
+            g_object_unref(state->status_capsule);
+        }
+
+        gtk_widget_set_visible(state->clock_window, TRUE);
+        gtk_widget_set_visible(state->status_window, TRUE);
+        gtk_window_present(GTK_WINDOW(state->clock_window));
+        gtk_window_present(GTK_WINDOW(state->status_window));
+    }
+}
+
 void recreate_panel_capsule_windows(PanelState *state)
 {
     if (!state || !state->app)
         return;
+    if (state->is_fullscreen)
+        set_panel_fullscreen_mode(state, FALSE, FALSE);
 
     /* Rebuild Clock Capsule + Layer-Shell Window */
     if (state->clock_timer_id > 0)
@@ -203,6 +341,7 @@ void recreate_panel_capsule_windows(PanelState *state)
     GtkWidget *old_cal = state->calendar_window;
     GtkWidget *old_clk = state->clock_window;
     GtkWidget *clock_capsule = build_clock_capsule(state);
+    state->clock_capsule = clock_capsule;
     state->clock_window = create_capsule_layer_window(
         state->app, "Blurred Panel - Clock", FALSE, FALSE, TRUE, clock_capsule);
     gtk_window_present(GTK_WINDOW(state->clock_window));
@@ -241,6 +380,7 @@ void recreate_panel_capsule_windows(PanelState *state)
 
     GtkWidget *old_st = state->status_window;
     GtkWidget *status_capsule = build_status_capsule(state);
+    state->status_capsule = status_capsule;
     state->status_window = create_capsule_layer_window(
         state->app, "Blurred Panel - Status", FALSE, TRUE, FALSE, status_capsule);
     gtk_window_present(GTK_WINDOW(state->status_window));
@@ -270,6 +410,10 @@ void activate_panel(GtkApplication *app, gpointer user_data)
     GtkWidget *ws_capsule = build_workspaces_capsule(state);
     GtkWidget *clock_capsule = build_clock_capsule(state);
     GtkWidget *status_capsule = build_status_capsule(state);
+
+    state->ws_capsule = ws_capsule;
+    state->clock_capsule = clock_capsule;
+    state->status_capsule = status_capsule;
 
     state->ws_window = create_capsule_layer_window(
         app, "Blurred Panel - Workspaces", TRUE, FALSE, FALSE, ws_capsule);

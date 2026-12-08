@@ -191,6 +191,100 @@ static void on_workspace_clicked(GtkButton *btn, gpointer user_data)
     switch_wayfire_workspace(state, idx);
 }
 
+static void refresh_wayfire_fullscreen_state(PanelState *state)
+{
+    if (!state)
+        return;
+    int fd = connect_wayfire_socket();
+    if (fd < 0)
+        return;
+
+    int out_w = 0, out_h = 0;
+    if (send_wayfire_ipc_json(fd, "{\"method\":\"window-rules/get-focused-output\"}"))
+    {
+        char *oreply = read_wayfire_ipc_json(fd);
+        if (oreply)
+        {
+            extract_int_field(oreply, "id", &state->focused_output_id);
+            const char *geom = strstr(oreply, "\"geometry\"");
+            if (geom)
+            {
+                extract_int_field(geom, "width", &out_w);
+                extract_int_field(geom, "height", &out_h);
+            }
+            g_free(oreply);
+        }
+    }
+
+    gboolean any_fs = FALSE;
+    gboolean any_max = FALSE;
+    if (send_wayfire_ipc_json(fd, "{\"method\":\"window-rules/list-views\"}"))
+    {
+        char *reply = read_wayfire_ipc_json(fd);
+        if (reply)
+        {
+            const char *p = reply;
+            while ((p = strchr(p, '{')) != NULL)
+            {
+                int depth = 0;
+                const char *end = p;
+                while (*end)
+                {
+                    if (*end == '{') depth++;
+                    else if (*end == '}') {
+                        depth--;
+                        if (depth == 0) break;
+                    }
+                    end++;
+                }
+                if (*end != '}')
+                    break;
+
+                g_autofree char *chunk = g_strndup(p, (gsize)(end - p + 1));
+                p = end + 1;
+
+                if (!strstr(chunk, "\"fullscreen\""))
+                    continue;
+                if (strstr(chunk, "\"role\": \"toplevel\"") == NULL && strstr(chunk, "\"role\":\"toplevel\"") == NULL)
+                    continue;
+
+                gboolean mapped = (strstr(chunk, "\"mapped\": false") == NULL && strstr(chunk, "\"mapped\":false") == NULL);
+                gboolean minimized = (strstr(chunk, "\"minimized\": true") != NULL || strstr(chunk, "\"minimized\":true") != NULL);
+                int out_id = state->focused_output_id;
+                extract_int_field(chunk, "output-id", &out_id);
+
+                if (!mapped || minimized || out_id != state->focused_output_id)
+                    continue;
+
+                if (strstr(chunk, "\"fullscreen\": true") != NULL || strstr(chunk, "\"fullscreen\":true") != NULL)
+                    any_fs = TRUE;
+
+                int tiled_edges = 0;
+                if (extract_int_field(chunk, "tiled-edges", &tiled_edges) && tiled_edges == 15)
+                    any_max = TRUE;
+
+                const char *vgeom = strstr(chunk, "\"geometry\"");
+                if (vgeom && out_w > 0 && out_h > 0)
+                {
+                    int vx = 0, vy = 0, vw = 0, vh = 0;
+                    extract_int_field(vgeom, "x", &vx);
+                    extract_int_field(vgeom, "y", &vy);
+                    extract_int_field(vgeom, "width", &vw);
+                    extract_int_field(vgeom, "height", &vh);
+                    /* Check if window spans full active workspace viewport */
+                    int mod_x = ((vx % out_w) + out_w) % out_w;
+                    int mod_y = ((vy % out_h) + out_h) % out_h;
+                    if (mod_x <= 4 && mod_y <= 56 && vw >= out_w - 8 && vh >= out_h - 64)
+                        any_max = TRUE;
+                }
+            }
+            g_free(reply);
+        }
+    }
+    close(fd);
+    set_panel_fullscreen_mode(state, (any_fs || any_max), (!any_fs && any_max));
+}
+
 static gboolean on_wayfire_ipc_event(GIOChannel *source, GIOCondition cond, gpointer user_data)
 {
     (void)source;
@@ -206,6 +300,12 @@ static gboolean on_wayfire_ipc_event(GIOChannel *source, GIOCondition cond, gpoi
     {
         parse_workspace_json(state, msg);
         update_workspace_buttons_ui(state);
+    }
+    if (strstr(msg, "view-fullscreen") || strstr(msg, "view-tiled") || strstr(msg, "view-mapped") ||
+        strstr(msg, "view-unmapped") || strstr(msg, "view-minimized") ||
+        strstr(msg, "view-focused") || strstr(msg, "wset-workspace-changed"))
+    {
+        refresh_wayfire_fullscreen_state(state);
     }
 
     g_free(msg);
@@ -343,7 +443,7 @@ void init_wayfire_workspaces(PanelState *state)
     if (efd >= 0)
     {
         if (send_wayfire_ipc_json(efd,
-            "{\"method\":\"window-rules/events/watch\",\"data\":{\"events\":[\"wset-workspace-changed\"]}}"))
+            "{\"method\":\"window-rules/events/watch\",\"data\":{\"events\":[\"wset-workspace-changed\",\"view-fullscreen\",\"view-tiled\",\"view-mapped\",\"view-unmapped\",\"view-minimized\",\"view-focused\"]}}"))
         {
             char *ack = read_wayfire_ipc_json(efd);
             g_free(ack);
@@ -397,5 +497,6 @@ GtkWidget *build_workspaces_capsule(PanelState *state)
     state->ws_box = box;
 
     init_wayfire_workspaces(state);
+    refresh_wayfire_fullscreen_state(state);
     return overlay;
 }
