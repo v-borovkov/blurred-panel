@@ -72,6 +72,15 @@ static void parse_mako_output(const char *raw, gboolean is_active, GPtrArray *en
                 g_free(cur->body);
                 cur->body = g_strdup(val);
             }
+            else if (cur->body && !g_str_has_prefix(trimmed, "Desktop entry:") &&
+                     !g_str_has_prefix(trimmed, "Category:") &&
+                     !g_str_has_prefix(trimmed, "Urgency:") &&
+                     !g_str_has_prefix(trimmed, "Actions:"))
+            {
+                char *joined = g_strdup_printf("%s\n%s", cur->body, trimmed);
+                g_free(cur->body);
+                cur->body = joined;
+            }
         }
     }
 
@@ -79,6 +88,28 @@ static void parse_mako_output(const char *raw, gboolean is_active, GPtrArray *en
         g_ptr_array_add(entries, cur);
 
     g_strfreev(lines);
+}
+
+static void on_notif_card_clicked(GtkGestureClick *gesture, int n_press, double x, double y, gpointer user_data)
+{
+    (void)n_press;
+    (void)x;
+    (void)y;
+    PanelState *state = (PanelState *)user_data;
+    const char *log_path = (const char *)g_object_get_data(G_OBJECT(gesture), "log-path");
+    if (!log_path || !g_file_test(log_path, G_FILE_TEST_IS_REGULAR))
+        return;
+
+    if (state && state->notif_window)
+        gtk_widget_set_visible(state->notif_window, FALSE);
+
+    char *q = g_shell_quote(log_path);
+    char *cmd = g_strdup_printf(
+        "sh -c 'if command -v blurred_editor >/dev/null 2>&1; then blurred_editor %s; else foot -e less %s; fi &'",
+        q, q);
+    g_spawn_command_line_async(cmd, NULL);
+    g_free(cmd);
+    g_free(q);
 }
 
 static void on_notif_dismiss_clicked(GtkButton *btn, gpointer user_data)
@@ -187,10 +218,28 @@ void refresh_notifications_state(PanelState *state)
         {
             GtkWidget *body_lbl = gtk_label_new(e->body);
             gtk_widget_set_halign(body_lbl, GTK_ALIGN_START);
-            gtk_label_set_ellipsize(GTK_LABEL(body_lbl), PANGO_ELLIPSIZE_END);
-            gtk_label_set_max_width_chars(GTK_LABEL(body_lbl), 38);
+            gtk_label_set_wrap(GTK_LABEL(body_lbl), TRUE);
+            gtk_label_set_wrap_mode(GTK_LABEL(body_lbl), PANGO_WRAP_WORD_CHAR);
+            gtk_label_set_max_width_chars(GTK_LABEL(body_lbl), 36);
             gtk_widget_add_css_class(body_lbl, "panel-popup-muted");
             gtk_box_append(GTK_BOX(vbox), body_lbl);
+
+            const char *log_ptr = strstr(e->body, "/tmp/");
+            if (log_ptr)
+            {
+                size_t len = 0;
+                while (log_ptr[len] && log_ptr[len] != '\n' && log_ptr[len] != ' ' && log_ptr[len] != '\t')
+                    len++;
+                if (len > 5)
+                {
+                    char *log_path = g_strndup(log_ptr, len);
+                    GtkGesture *click = gtk_gesture_click_new();
+                    g_object_set_data_full(G_OBJECT(click), "log-path", log_path, g_free);
+                    g_signal_connect(click, "pressed", G_CALLBACK(on_notif_card_clicked), state);
+                    gtk_widget_add_controller(vbox, GTK_EVENT_CONTROLLER(click));
+                    gtk_widget_set_cursor_from_name(vbox, "pointer");
+                }
+            }
         }
 
         gtk_box_append(GTK_BOX(row), vbox);
