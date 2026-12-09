@@ -136,7 +136,7 @@ void on_draw_panel_capsule(GtkDrawingArea *area, cairo_t *cr, int width, int hei
     if (width <= 0 || height <= 0)
         return;
 
-    GtkWidget *top = gtk_widget_get_ancestor(GTK_WIDGET(area), GTK_TYPE_WINDOW);
+    GtkWidget *top = GTK_IS_WIDGET(area) ? gtk_widget_get_ancestor(GTK_WIDGET(area), GTK_TYPE_WINDOW) : NULL;
     if (top && gtk_widget_has_css_class(top, "panel-fullscreen-bar")) {
         cairo_save(cr);
         cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
