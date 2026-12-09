@@ -97,19 +97,27 @@ static void on_notif_card_clicked(GtkGestureClick *gesture, int n_press, double 
     (void)y;
     PanelState *state = (PanelState *)user_data;
     const char *log_path = (const char *)g_object_get_data(G_OBJECT(gesture), "log-path");
-    if (!log_path || !g_file_test(log_path, G_FILE_TEST_IS_REGULAR))
-        return;
 
     if (state && state->notif_window)
         gtk_widget_set_visible(state->notif_window, FALSE);
 
-    char *q = g_shell_quote(log_path);
-    char *cmd = g_strdup_printf(
-        "sh -c 'if command -v blurred_editor >/dev/null 2>&1; then blurred_editor %s; else foot -e less %s; fi &'",
-        q, q);
-    g_spawn_command_line_async(cmd, NULL);
-    g_free(cmd);
-    g_free(q);
+    if (log_path && g_file_test(log_path, G_FILE_TEST_IS_REGULAR))
+    {
+        char *q = g_shell_quote(log_path);
+        char *cmd = g_strdup_printf(
+            "sh -c 'if command -v blurred_editor >/dev/null 2>&1; then blurred_editor %s; else foot -e less %s; fi &'",
+            q, q);
+        g_spawn_command_line_async(cmd, NULL);
+        g_free(cmd);
+        g_free(q);
+    }
+    else
+    {
+        g_spawn_command_line_async(
+            "sh -c 'LATEST=$(ls -t /tmp/blurred-crash-*.log 2>/dev/null | head -n 1); "
+            "[ -n \"$LATEST\" ] && { if command -v blurred_editor >/dev/null 2>&1; then blurred_editor \"$LATEST\"; else foot -e less \"$LATEST\"; fi; } &'",
+            NULL);
+    }
 }
 
 static void on_notif_dismiss_clicked(GtkButton *btn, gpointer user_data)
@@ -243,6 +251,31 @@ void refresh_notifications_state(PanelState *state)
         }
 
         gtk_box_append(GTK_BOX(row), vbox);
+        {
+            char *found_path = NULL;
+            if (e->body)
+            {
+                const char *lp = strstr(e->body, "/tmp/");
+                if (lp)
+                {
+                    size_t len = 0;
+                    while (lp[len] && lp[len] != '\n' && lp[len] != ' ' && lp[len] != '\t')
+                        len++;
+                    if (len > 5)
+                        found_path = g_strndup(lp, len);
+                }
+            }
+            if (found_path || (e->app_name && strstr(e->app_name, "Watchdog")) ||
+                (e->summary && strstr(e->summary, "closed unexpectedly")))
+            {
+                GtkGesture *row_click = gtk_gesture_click_new();
+                if (found_path)
+                    g_object_set_data_full(G_OBJECT(row_click), "log-path", found_path, g_free);
+                g_signal_connect(row_click, "pressed", G_CALLBACK(on_notif_card_clicked), state);
+                gtk_widget_add_controller(row, GTK_EVENT_CONTROLLER(row_click));
+                gtk_widget_set_cursor_from_name(row, "pointer");
+            }
+        }
 
         if (e->id > 0 && e->is_active)
         {
